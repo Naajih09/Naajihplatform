@@ -10,7 +10,8 @@ The waitlist mode lets people create normal NaajihBiz accounts before launch whi
 
 ## Admin Operations
 
-- Accounts awaiting product access are managed at `/admin/early-access-users`.
+- Accounts awaiting product access are managed at `/admin/early-access-users` (sidebar: "Early Access Users"), with name, email, role, phone, location, business/organisation, focus, goal, search, role filter, and CSV export.
+- After signup (role chosen) or sign-in, waitlisted users land on `/early-access` in the user app and save their details there; submitting stores them on the account (`earlyAccess*` fields) and syncs location/business/focus into their role profile.
 - The separate email-only list at `/admin/waitlist` is not the signup path used by the user app.
 - Mark an account notified after sending its launch/access email.
 

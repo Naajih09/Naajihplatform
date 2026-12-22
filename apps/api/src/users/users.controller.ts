@@ -27,6 +27,7 @@ import { AdminCreateUserDto } from './dto/admin-create-user.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { isWaitlistMode } from '../utils/waitlist-mode';
+import { SubmitEarlyAccessDto } from './dto/submit-early-access.dto';
 
 @Controller('users')
 export class UsersController {
@@ -120,18 +121,31 @@ export class UsersController {
         welcome: true,
         isWaitlistUser: true,
         waitlistMode: true,
-        message: 'You are on the waitlist. We will email you when access is ready.',
+        message:
+          'You are on the waitlist. We will email you when access is ready.',
       };
     }
 
     return this.usersService.getDashboardStats(id);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('me/early-access')
+  getMyEarlyAccess(@Request() req) {
+    return this.usersService.getEarlyAccessStatus(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('me/early-access')
+  submitMyEarlyAccess(@Request() req, @Body() dto: SubmitEarlyAccessDto) {
+    return this.usersService.submitEarlyAccess(req.user.id, dto);
+  }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @Get('admin/waitlist')
-  getWaitlist() {
-    return this.usersService.getWaitlistUsers();
+  getWaitlist(@Query('search') search?: string, @Query('role') role?: string) {
+    return this.usersService.getWaitlistUsers({ search, role });
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

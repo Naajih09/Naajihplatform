@@ -120,6 +120,12 @@ model User {
   passwordResetExpires DateTime?
   isWaitlistUser Boolean @default(false)
   waitlistNotifiedAt DateTime?
+  earlyAccessPhone String?
+  earlyAccessLocation String?
+  earlyAccessOrganization String?
+  earlyAccessFocus String?
+  earlyAccessGoal String?
+  earlyAccessSubmittedAt DateTime?
   enrollments ProgramEnrollment[]
 
   // Profile Relations

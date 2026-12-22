@@ -86,6 +86,7 @@ const Signup = () => {
           role: roleMapping[role],
           firstName: firstName,
           lastName: lastName,
+          location: formData.location || undefined,
         }),
       });
 
@@ -101,8 +102,38 @@ const Signup = () => {
       });
 
       // Determine where to send the user based on the current product flow
-      const isWaitlistMode = import.meta.env.VITE_WAITLIST_MODE === 'true';
-      const redirectPath = isWaitlistMode ? '/early-access' : '/login';
+      const isWaitlistMode = import.meta.env.VITE_WAITLIST_MODE === "true";
+      const redirectPath = isWaitlistMode ? "/early-access" : "/login";
+
+      if (isWaitlistMode) {
+        // Sign the new user straight in so the Early Access page can
+        // save their details against their account. If email
+        // verification is required first, fall back to the sign-in
+        // prompt on the Early Access page.
+        try {
+          const loginRes = await fetch(`${API_BASE}/users/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: formData.email,
+              password: formData.password,
+            }),
+          });
+          if (loginRes.ok) {
+            const loginData = await loginRes.json();
+            if (loginData.access_token) {
+              localStorage.setItem("accessToken", loginData.access_token);
+              localStorage.removeItem("access_token");
+              localStorage.setItem(
+                "user",
+                JSON.stringify(loginData.user ?? loginData),
+              );
+            }
+          }
+        } catch {
+          // Non-fatal: account exists; user can sign in from /early-access.
+        }
+      }
 
       setTimeout(() => {
         setToast({ show: false, message: "", type: "success" });

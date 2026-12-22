@@ -8,12 +8,19 @@ describe('UsersService (email verification)', () => {
     user: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       update: jest.fn(),
       count: jest.fn(),
       groupBy: jest.fn(),
     },
     connection: {
       count: jest.fn(),
+    },
+    entrepreneurProfile: {
+      updateMany: jest.fn(),
+    },
+    investorProfile: {
+      updateMany: jest.fn(),
     },
     pitch: {
       count: jest.fn(),
@@ -333,5 +340,122 @@ describe('UsersService (email verification)', () => {
     expect(result?.adminPermissions).toContain('dashboard');
     expect(result?.adminPermissions).toContain('settings');
     expect(cacheService.deleteByPrefix).toHaveBeenCalledWith('user:admin-1:');
+  });
+
+  it('saves early access details and joins the user to the list', async () => {
+    databaseService.user.findUnique.mockResolvedValue({
+      id: 'user-9',
+      role: UserRole.ENTREPRENEUR,
+    });
+    databaseService.user.update.mockResolvedValue({
+      id: 'user-9',
+      email: 'founder@example.com',
+      role: UserRole.ENTREPRENEUR,
+      isWaitlistUser: true,
+      earlyAccessPhone: '+2348000000000',
+      earlyAccessLocation: 'Lagos, Nigeria',
+      earlyAccessOrganization: 'Acme Halal Foods',
+      earlyAccessFocus: 'Food processing',
+      earlyAccessGoal: 'Looking for investment',
+      earlyAccessSubmittedAt: new Date('2026-12-22T10:00:00Z'),
+      waitlistNotifiedAt: null,
+      createdAt: new Date('2026-12-22T09:00:00Z'),
+      entrepreneurProfile: { firstName: 'Ada', lastName: 'Bello' },
+      investorProfile: null,
+    });
+    databaseService.entrepreneurProfile.updateMany.mockResolvedValue({
+      count: 1,
+    });
+    const service = createService();
+
+    const result = await service.submitEarlyAccess('user-9', {
+      phone: ' +2348000000000 ',
+      location: 'Lagos, Nigeria',
+      organization: 'Acme Halal Foods',
+      focus: 'Food processing',
+      goal: 'Looking for investment',
+    });
+
+    expect(databaseService.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'user-9' },
+        data: expect.objectContaining({
+          isWaitlistUser: true,
+          earlyAccessPhone: '+2348000000000',
+          earlyAccessOrganization: 'Acme Halal Foods',
+        }),
+      }),
+    );
+    expect(databaseService.entrepreneurProfile.updateMany).toHaveBeenCalledWith(
+      {
+        where: { userId: 'user-9' },
+        data: {
+          location: 'Lagos, Nigeria',
+          businessName: 'Acme Halal Foods',
+          industry: 'Food processing',
+        },
+      },
+    );
+    expect(result.submitted).toBe(true);
+    expect(result.firstName).toBe('Ada');
+    expect(result).not.toHaveProperty('password');
+  });
+
+  it('rejects early access submission for admin accounts', async () => {
+    databaseService.user.findUnique.mockResolvedValue({
+      id: 'admin-9',
+      role: UserRole.ADMIN,
+    });
+    const service = createService();
+
+    await expect(
+      service.submitEarlyAccess('admin-9', { phone: '123' }),
+    ).rejects.toThrow('Admin accounts do not need early access.');
+    expect(databaseService.user.update).not.toHaveBeenCalled();
+  });
+
+  it('lists early access users with details and role filter for admins', async () => {
+    databaseService.user.findMany.mockResolvedValue([
+      {
+        id: 'user-9',
+        email: 'founder@example.com',
+        role: UserRole.ENTREPRENEUR,
+        isWaitlistUser: true,
+        earlyAccessPhone: '+2348000000000',
+        earlyAccessLocation: 'Lagos, Nigeria',
+        earlyAccessOrganization: 'Acme Halal Foods',
+        earlyAccessFocus: 'Food processing',
+        earlyAccessGoal: 'Looking for investment',
+        earlyAccessSubmittedAt: new Date('2026-12-22T10:00:00Z'),
+        waitlistNotifiedAt: null,
+        createdAt: new Date('2026-12-22T09:00:00Z'),
+        entrepreneurProfile: { firstName: 'Ada', lastName: 'Bello' },
+        investorProfile: null,
+      },
+    ]);
+    const service = createService();
+
+    const result = await service.getWaitlistUsers({
+      role: 'entrepreneur',
+      search: 'acme',
+    });
+
+    expect(databaseService.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          isWaitlistUser: true,
+          role: UserRole.ENTREPRENEUR,
+        }),
+      }),
+    );
+    expect(result).toHaveLength(1);
+    expect(result[0]).toEqual(
+      expect.objectContaining({
+        firstName: 'Ada',
+        organization: 'Acme Halal Foods',
+        phone: '+2348000000000',
+      }),
+    );
+    expect(result[0]).not.toHaveProperty('password');
   });
 });

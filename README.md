@@ -1,6 +1,6 @@
-# Naajih Platform
+# NaajihBiz — Enabling Ethical Business Growth
 
-Naajih Platform is a B2B networking and pitch platform connecting entrepreneurs with investors. It supports verified profiles, pitch discovery, connections, messaging, and a learning academy for aspiring founders.
+NaajihBiz is a B2B networking and pitch platform connecting entrepreneurs with values-aligned investors, open to everyone who shares its values. It supports verified profiles, pitch discovery, connections, messaging, and a learning academy for aspiring founders. Its standards are rooted in Islamic finance ethics (no interest-based deals, profit-and-loss sharing, avoidance of harmful industries), explained transparently in the platform's standards/governance copy.
 
 ## Apps
 

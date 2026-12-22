@@ -11,7 +11,10 @@ describe('waitlist mode', () => {
     }
   });
 
-  it('is enabled only when WAITLIST_MODE is true', () => {
+  it('is enabled by default and only disabled when WAITLIST_MODE is false', () => {
+    delete process.env.WAITLIST_MODE;
+    expect(isWaitlistMode()).toBe(true);
+
     process.env.WAITLIST_MODE = 'true';
     expect(isWaitlistMode()).toBe(true);
 

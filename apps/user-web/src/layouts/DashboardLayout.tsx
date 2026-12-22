@@ -14,6 +14,7 @@ import {
   Video,
   Zap,
 } from "lucide-react";
+import { isEarlyAccessUser } from "@/lib/public-entry";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Link,
@@ -84,11 +85,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
   const lastName = profile.lastName || user.lastName || "";
   const role = user.role || "Guest";
   const profileAvatar = profile.avatarUrl || user.avatarUrl || "";
-  const waitlistMode = import.meta.env.VITE_WAITLIST_MODE === "true";
-  const isWaitlistUser =
-    waitlistMode &&
-    Boolean(user?.isWaitlistUser) &&
-    user?.role !== "ADMIN";
+  const isWaitlistUser = isEarlyAccessUser(user);
   const socket = useSocket(user.id || "");
   const welcomeKey =
     user.id || user.email

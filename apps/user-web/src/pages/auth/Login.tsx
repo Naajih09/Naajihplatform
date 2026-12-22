@@ -13,6 +13,7 @@ import Button from "../../components/Button";
 import { useAppDispatch } from "@/store/store";
 import { setAuth, setToken, setUser } from "@/store/slices/auth-slice";
 import { getApiBaseUrl } from "@/lib/api-base";
+import { isEarlyAccessUser } from "@/lib/public-entry";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -61,11 +62,7 @@ const Login = () => {
       dispatch(setUser(userToSave));
       dispatch(setAuth(true));
 
-      const waitlistMode = import.meta.env.VITE_WAITLIST_MODE === "true";
-      const shouldGoToWaitlist =
-        waitlistMode &&
-        Boolean(userToSave?.isWaitlistUser) &&
-        userToSave?.role !== "ADMIN";
+      const shouldGoToWaitlist = isEarlyAccessUser(userToSave);
 
       navigate(
         shouldGoToWaitlist ? "/early-access" : searchParams.get("returnUrl") || "/dashboard",

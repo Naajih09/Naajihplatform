@@ -15,6 +15,7 @@ import {
   BadgeDollarSign,
 } from "lucide-react";
 import { getApiBaseUrl } from "@/lib/api-base";
+import { isWaitlistModeEnabled } from "@/lib/public-entry";
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -102,7 +103,7 @@ const Signup = () => {
       });
 
       // Determine where to send the user based on the current product flow
-      const isWaitlistMode = import.meta.env.VITE_WAITLIST_MODE === "true";
+      const isWaitlistMode = isWaitlistModeEnabled();
       const redirectPath = isWaitlistMode ? "/early-access" : "/login";
 
       if (isWaitlistMode) {

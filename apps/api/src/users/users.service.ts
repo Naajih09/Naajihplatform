@@ -30,6 +30,10 @@ interface CreateUserDto {
   role: UserRole;
   firstName: string;
   lastName: string;
+  businessName?: string;
+  industry?: string;
+  organization?: string;
+  location?: string;
 }
 
 const ADMIN_PERMISSIONS = [
@@ -363,7 +367,17 @@ export class UsersService {
 
   // 1. SIGNUP (Create User + Profile + Hash Password)
   async create(createUserDto: CreateUserDto) {
-    const { email, password, role, firstName, lastName } = createUserDto;
+    const {
+      email,
+      password,
+      role,
+      firstName,
+      lastName,
+      businessName,
+      industry,
+      organization,
+      location,
+    } = createUserDto;
     const normalizedEmail = email.trim().toLowerCase();
 
     // 🔐 HASH THE PASSWORD
@@ -371,16 +385,30 @@ export class UsersService {
 
     // Determine profile type based on role
     let profileData = {};
-    if (role === UserRole.ENTREPRENEUR) {
+    if (role === UserRole.INVESTOR) {
       profileData = {
-        entrepreneurProfile: { create: { firstName, lastName } },
+        investorProfile: {
+          create: {
+            firstName,
+            lastName,
+            organization: organization || businessName || undefined,
+            location: location || undefined,
+            focusIndustries: industry ? [industry] : [],
+          },
+        },
       };
-    } else if (role === UserRole.INVESTOR) {
-      profileData = { investorProfile: { create: { firstName, lastName } } };
     } else {
-      // Default for Aspirant
+      // Entrepreneur and aspiring business owner
       profileData = {
-        entrepreneurProfile: { create: { firstName, lastName } },
+        entrepreneurProfile: {
+          create: {
+            firstName,
+            lastName,
+            businessName: businessName || organization || undefined,
+            industry: industry || undefined,
+            location: location || undefined,
+          },
+        },
       };
     }
 
@@ -434,19 +462,209 @@ export class UsersService {
     return result;
   }
 
-  async getWaitlistUsers() {
-    return this.databaseService.user.findMany({
-      where: { isWaitlistUser: true },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        createdAt: true,
-        waitlistNotifiedAt: true,
-        isWaitlistUser: true,
-      },
+  private earlyAccessView(user: any) {
+    const profile = user.entrepreneurProfile || user.investorProfile || null;
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      firstName: profile?.firstName ?? null,
+      lastName: profile?.lastName ?? null,
+      isWaitlistUser: user.isWaitlistUser,
+      phone: user.earlyAccessPhone ?? null,
+      location: user.earlyAccessLocation ?? profile?.location ?? null,
+      organization:
+        user.earlyAccessOrganization ??
+        user.entrepreneurProfile?.businessName ??
+        user.investorProfile?.organization ??
+        null,
+      focus:
+        user.earlyAccessFocus ??
+        user.entrepreneurProfile?.industry ??
+        user.investorProfile?.focusIndustries?.[0] ??
+        null,
+      goal: user.earlyAccessGoal ?? null,
+      earlyAccessSubmittedAt: user.earlyAccessSubmittedAt ?? null,
+      waitlistNotifiedAt: user.waitlistNotifiedAt ?? null,
+      createdAt: user.createdAt,
+    };
+  }
+
+  async getEarlyAccessStatus(userId: string) {
+    const user = await this.databaseService.user.findUnique({
+      where: { id: userId },
+      include: { entrepreneurProfile: true, investorProfile: true },
     });
+    if (!user) {
+      throw new BadRequestException('User not found.');
+    }
+    return {
+      ...this.earlyAccessView(user),
+      submitted: Boolean(user.earlyAccessSubmittedAt),
+      waitlistMode: isWaitlistMode(),
+    };
+  }
+
+  async submitEarlyAccess(
+    userId: string,
+    dto: {
+      phone?: string;
+      location?: string;
+      organization?: string;
+      focus?: string;
+      goal?: string;
+    },
+  ) {
+    const clean = (value?: string) => {
+      const trimmed = value?.trim();
+      return trimmed ? trimmed : undefined;
+    };
+    const user = await this.databaseService.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true },
+    });
+    if (!user) {
+      throw new BadRequestException('User not found.');
+    }
+    if (user.role === UserRole.ADMIN) {
+      throw new BadRequestException('Admin accounts do not need early access.');
+    }
+
+    const updated = await this.databaseService.user.update({
+      where: { id: userId },
+      data: {
+        // Anyone completing the Early Access page joins the early-access
+        // list, so admins see them even if they signed up before
+        // waitlist mode was switched on.
+        isWaitlistUser: true,
+        earlyAccessPhone: clean(dto.phone),
+        earlyAccessLocation: clean(dto.location),
+        earlyAccessOrganization: clean(dto.organization),
+        earlyAccessFocus: clean(dto.focus),
+        earlyAccessGoal: clean(dto.goal),
+        earlyAccessSubmittedAt: new Date(),
+      },
+      include: { entrepreneurProfile: true, investorProfile: true },
+    });
+
+    // Keep the role profile in sync so the details carry into the
+    // product when access opens.
+    const location = clean(dto.location);
+    const organization = clean(dto.organization);
+    const focus = clean(dto.focus);
+    if (user.role === UserRole.INVESTOR) {
+      await this.databaseService.investorProfile.updateMany({
+        where: { userId },
+        data: {
+          ...(location ? { location } : {}),
+          ...(organization ? { organization } : {}),
+          ...(focus ? { focusIndustries: [focus] } : {}),
+        },
+      });
+    } else {
+      await this.databaseService.entrepreneurProfile.updateMany({
+        where: { userId },
+        data: {
+          ...(location ? { location } : {}),
+          ...(organization ? { businessName: organization } : {}),
+          ...(focus ? { industry: focus } : {}),
+        },
+      });
+    }
+
+    this.clearUserCache(userId);
+    return {
+      ...this.earlyAccessView(updated),
+      submitted: true,
+      waitlistMode: isWaitlistMode(),
+    };
+  }
+
+  async getWaitlistUsers(filters?: { search?: string; role?: string }) {
+    const search = filters?.search?.trim();
+    const role = filters?.role?.trim().toUpperCase();
+    const users = await this.databaseService.user.findMany({
+      where: {
+        isWaitlistUser: true,
+        ...(role && Object.values(UserRole).includes(role as UserRole)
+          ? { role: role as UserRole }
+          : {}),
+        ...(search
+          ? {
+              OR: [
+                { email: { contains: search, mode: 'insensitive' as const } },
+                {
+                  earlyAccessOrganization: {
+                    contains: search,
+                    mode: 'insensitive' as const,
+                  },
+                },
+                {
+                  earlyAccessLocation: {
+                    contains: search,
+                    mode: 'insensitive' as const,
+                  },
+                },
+                {
+                  entrepreneurProfile: {
+                    is: {
+                      OR: [
+                        {
+                          firstName: {
+                            contains: search,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                        {
+                          lastName: {
+                            contains: search,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                        {
+                          businessName: {
+                            contains: search,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  investorProfile: {
+                    is: {
+                      OR: [
+                        {
+                          firstName: {
+                            contains: search,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                        {
+                          lastName: {
+                            contains: search,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                        {
+                          organization: {
+                            contains: search,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      include: { entrepreneurProfile: true, investorProfile: true },
+    });
+    return users.map((user) => this.earlyAccessView(user));
   }
 
   async markWaitlistNotified(userId: string) {

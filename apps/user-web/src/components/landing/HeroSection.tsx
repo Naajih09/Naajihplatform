@@ -31,7 +31,8 @@ const HeroSection = () => {
           </h1>
           <p className="mb-8 max-w-lg text-base leading-relaxed text-gray-400 sm:text-lg md:mb-10">
             Connecting ambitious entrepreneurs with values-aligned investors for
-            transparent, sustainable growth.
+            transparent, sustainable growth. Open to everyone who shares our
+            values.
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
             <Link

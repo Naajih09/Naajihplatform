@@ -127,8 +127,9 @@ const Landing = () => {
               </h2>
             </div>
             <p className="text-slate-500 text-sm leading-relaxed mb-6">
-              Nigeria's values-led investment platform connecting ethical
-              capital with sustainable enterprise.
+              Enabling Ethical Business Growth. Nigeria's values-led
+              investment platform connecting ethical capital with sustainable
+              enterprise — open to everyone.
             </p>
           </div>
 

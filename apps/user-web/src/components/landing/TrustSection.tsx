@@ -19,10 +19,16 @@ const TrustSection = () => {
               We prioritize transparent, asset-aware, value-based financing that
               keeps incentives fair and tied to real business growth.
             </p>
+            <p className="mb-8 text-base leading-relaxed text-slate-400 sm:text-lg md:mb-10">
+              Our standards are rooted in Islamic finance ethics: no
+              interest-based deals, profit-and-loss sharing, and avoidance of
+              harmful industries. NaajihBiz is open to everyone who shares
+              these values, whatever your background.
+            </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
               {[
                 { t: "Partnership Funding", d: "Capital and operators grow together." },
-                { t: "Profit Sharing", d: "Returns follow real business outcomes." },
+                { t: "Profit-and-Loss Sharing", d: "Returns follow real business outcomes, not interest." },
                 { t: "Asset-Backed Deals", d: "Financing linked to tangible value." },
                 { t: "Impact Projects", d: "Sustainable ventures with clear purpose." },
               ].map((item) => (
